@@ -253,10 +253,10 @@ export default function Home() {
                 } as React.CSSProperties
               }
             >
-              自然の恵みとともに、
+              みんなSpecialを体現する場所
               <br />
-              <span style={{ color: "var(--gold-300)" }}>わたしらしい毎日</span>
-              を育てる。
+              <span style={{ color: "var(--gold-300)" }}>NatuLabo</span>
+              ．
             </h1>
           </div>
 
