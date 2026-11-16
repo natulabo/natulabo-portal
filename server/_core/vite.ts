@@ -2,11 +2,17 @@ import express, { type Express } from "express";
 import fs from "fs";
 import { type Server } from "http";
 import { nanoid } from "nanoid";
+import { pathToFileURL } from "node:url";
 import path from "path";
-import { createServer as createViteServer } from "vite";
-import viteConfig from "../../vite.config";
 
 export async function setupVite(app: Express, server: Server) {
+  // Vite is development-only. Load it lazily so the production bundle can run
+  // with production dependencies only (the runtime image omits devDependencies).
+  const { createServer: createViteServer } = await import("vite");
+  const viteConfigPath = pathToFileURL(
+    path.resolve(process.cwd(), "vite.config.ts")
+  ).href;
+  const { default: viteConfig } = await import(viteConfigPath);
   const serverOptions = {
     middlewareMode: true,
     hmr: { server },

@@ -18,11 +18,11 @@ describe("UIリニューアルの構成", () => {
     expect(home).toContain("NatuLabo Portal");
   });
 
-  it("会員ホームに公式画像を使ったトピックス操作と高可読性キャプションを保持する", () => {
+  it("会員ホームにホームスライド操作と高可読性キャプションを保持する", () => {
     const dashboard = readProjectFile("client/src/pages/Dashboard.tsx");
 
-    expect(dashboard).toContain('aria-label="前のお知らせ"');
-    expect(dashboard).toContain('aria-label="次のお知らせ"');
+    expect(dashboard).toContain('aria-label="前のスライド"');
+    expect(dashboard).toContain('aria-label="次のスライド"');
     // 写真ではなくセクションごとのトーンで識別する
     expect(dashboard).not.toContain("doterraAssets.");
     expect(dashboard).toContain("sectionTone[item.href]");

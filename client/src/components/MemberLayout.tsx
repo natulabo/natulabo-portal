@@ -1,6 +1,7 @@
 import BrandMark from "@/components/BrandMark";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
+import { useUsageHeartbeat } from "@/hooks/useUsageHeartbeat";
 import { sectionTone, tone } from "@/lib/categoryTheme";
 import { trpc } from "@/lib/trpc";
 import {
@@ -8,8 +9,10 @@ import {
   CalendarDays,
   ChevronRight,
   ExternalLink,
+  Heart,
   Home,
   Leaf,
+  LockKeyhole,
   LogOut,
   MessageCircleHeart,
   Menu,
@@ -34,8 +37,10 @@ const navItems = [
   { href: "/dashboard", icon: Home, label: "ホーム", en: "HOME" },
   { href: "/setup", icon: Settings2, label: "はじめに", en: "START HERE" },
   { href: "/videos", icon: BookOpen, label: "学習動画", en: "VIDEO LIBRARY" },
+  { href: "/favorites", icon: Heart, label: "お気に入り動画", en: "FAVORITES" },
   { href: "/recipes", icon: Sparkles, label: "クラフトレシピ", en: "RECIPES" },
   { href: "/testimonials", icon: Leaf, label: "体験談", en: "STORIES" },
+  { href: "/exclusive", icon: LockKeyhole, label: "限定コンテンツ", en: "MEMBER BENEFITS" },
   { href: "/calendar", icon: CalendarDays, label: "イベント", en: "EVENTS", tabLabel: "カレンダー" },
   { href: "/contact", icon: MessageCircleHeart, label: "お問い合わせ", en: "CONTACT" },
   { href: "/links", icon: ExternalLink, label: "リンク集", en: "LINKS" },
@@ -48,6 +53,7 @@ interface MemberLayoutProps {
 export default function MemberLayout({ children }: MemberLayoutProps) {
   const { user, isAuthenticated, loading } = useAuth();
   const [location] = useLocation();
+  useUsageHeartbeat();
   const [menuOpen, setMenuOpen] = useState(false);
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: () => {

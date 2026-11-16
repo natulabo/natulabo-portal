@@ -1,3 +1,5 @@
+> 更新: 現在のClaude Code・Codex編集手順は [19_claude_codex_development.md](19_claude_codex_development.md) を優先してください。WebDevチェックポイントはGitHub同期・サイト公開とは別操作です。既存本番DBへの無条件の `db:push` は行わないでください。
+
 # ManusとClaude Codeを併用する手順
 
 > **2026年11月3日追記:** 既存のManusサイトとDBを継続利用する引き継ぎでは、下記「1. Manusへの乗り換え手順」の新規プロジェクト・DB作成は実施しません。[現在の共有・引き継ぎガイド](15_manus_handoff.md)を先に確認してください。

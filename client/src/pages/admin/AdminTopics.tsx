@@ -1,34 +1,37 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import AdminLayout from "@/components/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+  ImagePlus,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
+
+const HOME_CAROUSEL_MAX_ITEMS = 10;
 
 type Topic = {
   id: number;
@@ -67,295 +70,175 @@ const emptyForm = (): FormState => ({
 export default function AdminTopics() {
   const utils = trpc.useUtils();
   const { data: topics = [], isLoading } = trpc.topic.adminList.useQuery();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState<FormState>(emptyForm());
+  const [deleteTarget, setDeleteTarget] = useState<Topic | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
   const upsert = trpc.topic.upsert.useMutation({
     onSuccess: () => {
       utils.topic.adminList.invalidate();
+      utils.topic.list.invalidate();
       setDialogOpen(false);
-      toast.success(form.id ? "トピックスを更新しました" : "トピックスを追加しました");
+      toast.success(form.id ? "ホームスライドを更新しました" : "ホームスライドを追加しました");
     },
-    onError: (e) => toast.error(e.message),
+    onError: (error) => toast.error(error.message),
   });
   const deleteMutation = trpc.topic.delete.useMutation({
     onSuccess: () => {
       utils.topic.adminList.invalidate();
-      toast.success("削除しました");
+      utils.topic.list.invalidate();
+      setDeleteTarget(null);
+      toast.success("ホームスライドを削除しました");
     },
-    onError: (e) => toast.error(e.message),
+    onError: (error) => toast.error(error.message),
+  });
+  const uploadImage = trpc.topic.uploadImage.useMutation({
+    onSuccess: (data) => {
+      setForm((current) => ({ ...current, imageUrl: data.url }));
+      setUploading(false);
+      toast.success("スライド画像をアップロードしました");
+    },
+    onError: (error) => {
+      setUploading(false);
+      toast.error(error.message);
+    },
   });
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(emptyForm());
-
-  function openNew() {
-    setForm(emptyForm());
+  const openNew = () => {
+    if (topics.length >= HOME_CAROUSEL_MAX_ITEMS) {
+      toast.error(`ホームスライドは最大${HOME_CAROUSEL_MAX_ITEMS}枚です。追加する場合は既存のスライドを削除してください。`);
+      return;
+    }
+    setForm({ ...emptyForm(), sortOrder: topics.length });
     setDialogOpen(true);
-  }
+  };
 
-  function openEdit(t: Topic) {
+  const openEdit = (topic: Topic) => {
     setForm({
-      id: t.id,
-      title: t.title,
-      body: t.body ?? "",
-      imageUrl: t.imageUrl ?? "",
-      buttonText: t.buttonText ?? "",
-      buttonUrl: t.buttonUrl ?? "",
-      sortOrder: t.sortOrder,
-      isPublished: t.isPublished,
+      id: topic.id,
+      title: topic.title,
+      body: topic.body ?? "",
+      imageUrl: topic.imageUrl ?? "",
+      buttonText: topic.buttonText ?? "",
+      buttonUrl: topic.buttonUrl ?? "",
+      sortOrder: topic.sortOrder,
+      isPublished: topic.isPublished,
     });
     setDialogOpen(true);
-  }
+  };
 
-  function handleSubmit() {
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
     if (!form.title.trim()) {
       toast.error("タイトルは必須です");
       return;
     }
     upsert.mutate({
       ...form,
-      body: form.body || undefined,
+      title: form.title.trim(),
+      body: form.body.trim() || undefined,
       imageUrl: form.imageUrl || undefined,
-      buttonText: form.buttonText || undefined,
-      buttonUrl: form.buttonUrl || undefined,
+      buttonText: form.buttonText.trim() || undefined,
+      buttonUrl: form.buttonUrl.trim() || undefined,
     });
-  }
+  };
 
-  function handleDelete(id: number) {
-    if (!confirm("このトピックスを削除しますか？")) return;
-    deleteMutation.mutate({ id });
-  }
+  const handleImageFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast.error("JPEG・PNG・WebP形式の画像を選択してください");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("画像は8MB以下にしてください");
+      return;
+    }
+    setUploading(true);
+    const reader = new FileReader();
+    reader.onload = (loadEvent) => {
+      const base64 = (loadEvent.target?.result as string).split(",")[1];
+      uploadImage.mutate({ base64, mimeType: file.type as "image/jpeg" | "image/png" | "image/webp" });
+    };
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
 
   return (
     <AdminLayout>
-      <div className="p-6 max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+      <div className="mx-auto max-w-5xl space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1
-              style={{
-                fontFamily: "var(--font-serif)",
-                fontSize: "1.5rem",
-                fontWeight: 400,
-                color: "var(--brown-800)",
-              }}
-            >
-              トピックス管理
-            </h1>
-            <p style={{ fontSize: "0.8rem", color: "var(--brown-400)", marginTop: "0.25rem" }}>
-              ダッシュボード上部のカルーセルに表示されるお知らせを管理します（最大5件推奨）
-            </p>
+            <h1 className="font-serif text-xl font-semibold">ホームスライド管理</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">会員ホームに表示する画像付きスライドを最大10枚まで登録できます。</p>
           </div>
-          <Button onClick={openNew} style={{ background: "var(--forest-600)", color: "white" }}>
-            <Plus className="w-4 h-4 mr-2" />
-            新規追加
+          <Button onClick={openNew} size="sm" className="w-full rounded-xl sm:w-auto" disabled={topics.length >= HOME_CAROUSEL_MAX_ITEMS}>
+            <Plus size={15} /> スライドを追加
           </Button>
         </div>
 
-        {/* Table */}
+        <div className="flex items-center justify-between rounded-xl border border-aqua-300 bg-aqua-100 px-4 py-3">
+          <div><p className="text-sm font-semibold text-brown-800">登録状況</p><p className="mt-0.5 text-xs text-brown-600">画像1枚ごとに1スライドとして、カルーセルに表示されます。</p></div>
+          <span className="rounded-pill bg-card px-3 py-1.5 text-sm font-bold text-aqua-700">{topics.length} / {HOME_CAROUSEL_MAX_ITEMS}</span>
+        </div>
+
         {isLoading ? (
-          <div className="text-center py-12 text-sm" style={{ color: "var(--brown-400)" }}>
-            読み込み中...
-          </div>
+          <div className="py-12 text-center text-sm text-muted-foreground">読み込み中...</div>
         ) : topics.length === 0 ? (
-          <div className="text-center py-16 text-sm" style={{ color: "var(--brown-400)" }}>
-            トピックスがありません。「新規追加」から追加してください。
-          </div>
+          <div className="rounded-2xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground">スライドはまだありません。「スライドを追加」から画像を登録してください。</div>
         ) : (
-          <div className="rounded-xl overflow-hidden border" style={{ borderColor: "var(--cream-300)" }}>
-            <Table>
-              <TableHeader>
-                <TableRow style={{ background: "var(--cream-50)" }}>
-                  <TableHead className="w-12 text-center">順序</TableHead>
-                  <TableHead>画像・タイトル</TableHead>
-                  <TableHead>本文（抜粋）</TableHead>
-                  <TableHead className="w-24">ボタン</TableHead>
-                  <TableHead className="w-24">状態</TableHead>
-                  <TableHead className="w-24 text-right">操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {topics.map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="text-center text-sm" style={{ color: "var(--brown-400)" }}>
-                      {t.sortOrder}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        {t.imageUrl ? <img src={t.imageUrl} alt="" className="h-10 w-14 rounded-lg object-cover" /> : <div className="h-10 w-14 rounded-lg" style={{ background: "var(--cream-100)" }} />}
-                        <div>
-                          <div className="font-medium text-sm" style={{ color: "var(--brown-800)" }}>
-                            {t.title}
-                          </div>
-                          <div className="text-xs mt-0.5" style={{ color: "var(--brown-400)" }}>
-                            {t.imageUrl ? "画像あり" : "画像未設定"}
-                          </div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-xs" style={{ color: "var(--brown-500)" }}>
-                        {t.body ? t.body.slice(0, 50) + (t.body.length > 50 ? "…" : "") : "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-xs" style={{ color: "var(--brown-500)" }}>
-                        {t.buttonText || "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={t.isPublished === "published" ? "default" : "secondary"}
-                        style={
-                          t.isPublished === "published"
-                            ? { background: "var(--forest-100)", color: "var(--forest-700)", border: "none" }
-                            : { background: "var(--cream-200)", color: "var(--brown-500)", border: "none" }
-                        }
-                      >
-                        {t.isPublished === "published" ? "公開" : "下書き"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEdit(t)}
-                          style={{ color: "var(--forest-600)" }}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(t.id)}
-                          style={{ color: "#dc2626" }}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {topics.map((topic) => (
+              <article key={topic.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <div className="relative aspect-[16/8] bg-cream-100">
+                  {topic.imageUrl ? <img src={topic.imageUrl} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-brown-300"><ImagePlus size={28} /></div>}
+                  <div className="absolute left-3 top-3 flex gap-1.5">
+                    <Badge className="border-0 bg-card/90 text-brown-700">#{topic.sortOrder + 1}</Badge>
+                    <Badge variant={topic.isPublished === "published" ? "default" : "secondary"} className="border-0">{topic.isPublished === "published" ? "公開" : "下書き"}</Badge>
+                  </div>
+                </div>
+                <div className="p-4">
+                  <h2 className="line-clamp-1 text-sm font-semibold text-brown-800">{topic.title}</h2>
+                  <p className="mt-1 min-h-9 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{topic.body || "説明は未設定です"}</p>
+                  <div className="mt-3 flex gap-2 border-t border-border pt-3">
+                    <Button size="sm" variant="outline" className="h-8 flex-1 rounded-lg text-xs" onClick={() => openEdit(topic)}><Pencil size={13} /> 編集</Button>
+                    <Button size="sm" variant="outline" className="h-8 rounded-lg px-2 text-destructive" onClick={() => setDeleteTarget(topic)} aria-label={`${topic.title}を削除`}><Trash2 size={13} /></Button>
+                  </div>
+                </div>
+              </article>
+            ))}
           </div>
         )}
-
-        {/* Dialog */}
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle style={{ fontFamily: "var(--font-serif)", fontWeight: 400 }}>
-                {form.id ? "トピックスを編集" : "トピックスを追加"}
-              </DialogTitle>
-            </DialogHeader>
-
-            <div className="space-y-4 py-2">
-              <div>
-                <label className="text-xs font-medium mb-1 block" style={{ color: "var(--brown-600)" }}>
-                  タイトル <span style={{ color: "#dc2626" }}>*</span>
-                </label>
-                <Input
-                  value={form.title}
-                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                  placeholder="例: 🌿 8月のトピックス"
-                  maxLength={200}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium mb-1 block" style={{ color: "var(--brown-600)" }}>
-                  本文（任意）
-                </label>
-                <Textarea
-                  value={form.body}
-                  onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
-                  placeholder="お知らせの詳細内容を入力..."
-                  rows={3}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium mb-1 block" style={{ color: "var(--brown-600)" }}>
-                  背景画像URL（任意）
-                </label>
-                <Input
-                  value={form.imageUrl}
-                  onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-                  placeholder="https://..."
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium mb-1 block" style={{ color: "var(--brown-600)" }}>
-                    ボタンテキスト（任意）
-                  </label>
-                  <Input
-                    value={form.buttonText}
-                    onChange={(e) => setForm((f) => ({ ...f, buttonText: e.target.value }))}
-                    placeholder="例: 詳細を見る"
-                    maxLength={100}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium mb-1 block" style={{ color: "var(--brown-600)" }}>
-                    ボタンリンク先（任意）
-                  </label>
-                  <Input
-                    value={form.buttonUrl}
-                    onChange={(e) => setForm((f) => ({ ...f, buttonUrl: e.target.value }))}
-                    placeholder="/videos"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium mb-1 block" style={{ color: "var(--brown-600)" }}>
-                    表示順
-                  </label>
-                  <Input
-                    type="number"
-                    value={form.sortOrder}
-                    onChange={(e) => setForm((f) => ({ ...f, sortOrder: Number(e.target.value) }))}
-                    min={0}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium mb-1 block" style={{ color: "var(--brown-600)" }}>
-                    公開状態
-                  </label>
-                  <Select
-                    value={form.isPublished}
-                    onValueChange={(v) => setForm((f) => ({ ...f, isPublished: v as "published" | "draft" }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="published">公開</SelectItem>
-                      <SelectItem value="draft">下書き</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                キャンセル
-              </Button>
-              <Button
-                onClick={handleSubmit}
-                disabled={upsert.isPending}
-                style={{ background: "var(--forest-600)", color: "white" }}
-              >
-                {upsert.isPending ? "保存中..." : "保存する"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto rounded-2xl">
+          <DialogHeader><DialogTitle className="font-serif">{form.id ? "ホームスライドを編集" : "ホームスライドを追加"}</DialogTitle></DialogHeader>
+          <form onSubmit={handleSubmit} className="mt-2 space-y-4">
+            <div><Label className="text-xs">タイトル *</Label><Input value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="例: 今月のお知らせ" maxLength={200} className="mt-1 h-10 rounded-xl text-sm" required /></div>
+            <div><Label className="text-xs">説明文</Label><Textarea value={form.body} onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))} placeholder="スライドに表示する説明を入力" rows={3} className="mt-1 rounded-xl text-sm" /></div>
+            <div>
+              <Label className="text-xs">スライド画像</Label>
+              <button type="button" onClick={() => fileRef.current?.click()} className="mt-1 flex aspect-[16/8] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-cream-50 transition-colors hover:border-primary/50">
+                {form.imageUrl ? <img src={form.imageUrl} alt="アップロードプレビュー" className="h-full w-full object-cover" /> : <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground"><Upload size={19} /><span>クリックして画像を選択</span></span>}
+              </button>
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImageFile} />
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">JPEG・PNG・WebP / 8MB以下。画像は横長スライドとして表示されます。</p>
+              {uploading && <p className="mt-1 text-xs text-muted-foreground">アップロード中…</p>}
+            </div>
+            <div><Label className="text-xs">または画像URLを直接入力</Label><Input type="url" value={form.imageUrl} onChange={(event) => setForm((current) => ({ ...current, imageUrl: event.target.value }))} placeholder="https://..." className="mt-1 h-10 rounded-xl text-sm" /></div>
+            <div className="grid grid-cols-2 gap-3"><div><Label className="text-xs">ボタンラベル</Label><Input value={form.buttonText} onChange={(event) => setForm((current) => ({ ...current, buttonText: event.target.value }))} placeholder="例: 詳細を見る" maxLength={100} className="mt-1 h-10 rounded-xl text-sm" /></div><div><Label className="text-xs">リンク先</Label><Input value={form.buttonUrl} onChange={(event) => setForm((current) => ({ ...current, buttonUrl: event.target.value }))} placeholder="/videos または https://..." className="mt-1 h-10 rounded-xl text-sm" /></div></div>
+            <div className="grid grid-cols-2 gap-3"><div><Label className="text-xs">表示順</Label><Input type="number" min={0} value={form.sortOrder} onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) }))} className="mt-1 h-10 rounded-xl text-sm" /></div><div><Label className="text-xs">公開状態</Label><select value={form.isPublished} onChange={(event) => setForm((current) => ({ ...current, isPublished: event.target.value as FormState["isPublished"] }))} className="mt-1 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="published">公開</option><option value="draft">下書き</option></select></div></div>
+            <div className="flex gap-3 pt-2"><Button type="button" variant="outline" className="h-11 flex-1 rounded-xl" onClick={() => setDialogOpen(false)}>キャンセル</Button><Button type="submit" className="h-11 flex-1 rounded-xl" disabled={upsert.isPending || uploading}>{upsert.isPending ? "保存中…" : "保存する"}</Button></div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="rounded-2xl"><AlertDialogHeader><AlertDialogTitle>ホームスライドを削除しますか？</AlertDialogTitle><AlertDialogDescription>「{deleteTarget?.title}」を削除すると、会員ホームのカルーセルから直ちに非表示になります。</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>キャンセル</AlertDialogCancel><AlertDialogAction onClick={(event) => { event.preventDefault(); if (deleteTarget) deleteMutation.mutate({ id: deleteTarget.id }); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">削除する</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }

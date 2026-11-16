@@ -9,7 +9,7 @@
 
 import { eq } from "drizzle-orm";
 import { videos } from "../../drizzle/schema";
-import { getDb } from "../db";
+import { getDb, getDefaultVideoChannelId } from "../db";
 import { extractYouTubeId } from "../youtube";
 import { natulaboVideos } from "./natulaboVideos";
 
@@ -26,6 +26,7 @@ const LATEST_COUNT = 3;
 export async function importSeedVideos(): Promise<ImportResult> {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
+  const defaultVideoChannelId = await getDefaultVideoChannelId();
 
   const existing = await db.select().from(videos);
 
@@ -85,6 +86,7 @@ export async function importSeedVideos(): Promise<ImportResult> {
       youtubeVideoId: v.youtubeVideoId,
       category: v.category,
       isPublished: true,
+      videoChannelId: defaultVideoChannelId ?? undefined,
     });
     inserted++;
   }

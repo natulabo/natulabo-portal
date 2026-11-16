@@ -21,6 +21,7 @@ export default function Register() {
     password: "",
     phone: "",
     address: "",
+    birthday: "",
     brandRegisteredAt: "",
   });
 
@@ -56,6 +57,7 @@ export default function Register() {
       password: form.password,
       phone: form.phone,
       address: form.address,
+      birthday: form.birthday || undefined,
       brandRegisteredAt: form.brandRegisteredAt || undefined,
     });
   };
@@ -209,6 +211,16 @@ export default function Register() {
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
                   placeholder="東京都渋谷区..."
+                  className="mt-1.5 h-11 rounded-xl"
+                />
+              </div>
+              <div>
+                <Label htmlFor="birthday" className="text-sm font-medium">誕生日</Label>
+                <Input
+                  id="birthday"
+                  type="date"
+                  value={form.birthday}
+                  onChange={(e) => setForm({ ...form, birthday: e.target.value })}
                   className="mt-1.5 h-11 rounded-xl"
                 />
               </div>

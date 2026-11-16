@@ -6,8 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Pencil, Plus, Trash2, Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { Pencil, Plus, Trash2, Eye, EyeOff, Image } from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 const CATEGORIES = ["健康", "美容", "メンタル", "家族", "その他"] as const;
@@ -41,6 +41,8 @@ export default function AdminTestimonials() {
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState<TestimonialForm>(emptyForm);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const upsertMutation = trpc.testimonial.upsert.useMutation({
     onSuccess: () => {
@@ -57,6 +59,17 @@ export default function AdminTestimonials() {
       refetch();
     },
     onError: (e: { message: string }) => toast.error(e.message),
+  });
+  const uploadImage = trpc.testimonial.uploadImage.useMutation({
+    onSuccess: (data) => {
+      setForm((current) => ({ ...current, imageUrl: data.url }));
+      setUploading(false);
+      toast.success("サムネイル画像をアップロードしました");
+    },
+    onError: (error: { message: string }) => {
+      setUploading(false);
+      toast.error(error.message);
+    },
   });
 
   const openCreate = () => {
@@ -84,6 +97,26 @@ export default function AdminTestimonials() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     upsertMutation.mutate(editId ? { id: editId, ...form } : form);
+  };
+
+  const handleImageFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("JPEG・PNG・WebP形式の画像を選択してください");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("画像は8MB以下にしてください");
+      return;
+    }
+    setUploading(true);
+    const reader = new FileReader();
+    reader.onload = (loadEvent) => {
+      const base64 = (loadEvent.target?.result as string).split(",")[1];
+      uploadImage.mutate({ base64, mimeType: file.type as "image/jpeg" | "image/png" | "image/webp" });
+    };
+    reader.readAsDataURL(file);
   };
 
   const togglePublish = (t: NonNullable<typeof testimonials>[0]) => {
@@ -133,7 +166,7 @@ export default function AdminTestimonials() {
                   <tr key={t.id} className="hover:bg-muted/20 transition-colors">
                     <td className="px-4 py-3 text-xs font-medium max-w-xs">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        {t.imageUrl ? <img src={t.imageUrl} alt="" className="h-9 w-14 shrink-0 rounded-md object-cover" /> : <div className="h-9 w-14 shrink-0 rounded-md" style={{ background: "var(--cream-100)" }} />}
+                        {t.imageUrl ? <img src={t.imageUrl} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" /> : <div className="h-10 w-10 shrink-0 rounded-md" style={{ background: "var(--cream-100)" }} />}
                         <div className="min-w-0">
                           <div className="truncate max-w-[180px]">{t.title}</div>
                           <div className="text-muted-foreground truncate max-w-[180px] mt-0.5 text-[11px]">
@@ -307,13 +340,21 @@ export default function AdminTestimonials() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="imageUrl">アイコン画像URL</Label>
-                <Input
-                  id="imageUrl"
-                  value={form.imageUrl}
-                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  placeholder="https://..."
-                />
+                <Label>サムネイル写真（正方形表示）</Label>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="flex aspect-square w-full max-w-32 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-cream-50 transition-colors hover:border-primary/50"
+                >
+                  {form.imageUrl ? (
+                    <img src={form.imageUrl} alt="アップロードプレビュー" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground"><Image size={18} /><span>画像を選択</span></span>
+                  )}
+                </button>
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImageFile} />
+                <p className="text-[10px] leading-relaxed text-muted-foreground">JPEG・PNG・WebP / 8MB以下。中央を正方形に表示します。</p>
+                {uploading && <p className="text-[11px] text-muted-foreground">アップロード中…</p>}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sortOrder">表示順</Label>

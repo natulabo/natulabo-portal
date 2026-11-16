@@ -3,7 +3,7 @@ import ContentVisualHero from "@/components/ContentVisualHero";
 import { trpc } from "@/lib/trpc";
 import { usePageView } from "@/hooks/usePageView";
 import { Button } from "@/components/ui/button";
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Copy, ExternalLink, MapPin, Rss } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Copy, ExternalLink, MapPin, Megaphone, Rss } from "lucide-react";
 import { useState } from "react";
 
 const categoryColors: Record<string, { bg: string; text: string; dot: string }> = {
@@ -27,18 +27,11 @@ const DAYS = ["日", "月", "火", "水", "木", "金", "土"];
 export default function CalendarPage() {
   usePageView("カレンダー");
   const { data: allEvents } = trpc.event.list.useQuery({});
-  const { data: groups } = trpc.event.groups.useQuery();
+  const { data: campaigns } = trpc.campaign.list.useQuery();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [activeGroup, setActiveGroup] = useState<string>("すべて");
   const [copied, setCopied] = useState(false);
-
-  // グループ（なちゅらぼ公式 / 樹里エリー限定 など）での絞り込み。
-  // グループが1つも設定されていなければタブ自体を出さない。
-  const events =
-    activeGroup === "すべて"
-      ? allEvents
-      : (allEvents ?? []).filter((e) => e.groupName === activeGroup);
+  const events = allEvents;
 
   const calendarFeedUrl = `${window.location.origin}/api/calendar/natulabo.ics`;
   const googleSubscribeUrl = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(calendarFeedUrl)}`;
@@ -89,12 +82,27 @@ export default function CalendarPage() {
       <div className="container py-6 lg:py-8 space-y-6">
         <ContentVisualHero eyebrow="EVENTS & COMMUNITY" title="イベント・講座カレンダー" description="学び、つながり、日々の暮らしを豊かにする予定をカレンダーから確認できます。" icon={CalendarDays} tone="lilac" compact />
 
+        {campaigns && campaigns.length > 0 && (
+          <section className="space-y-3 animate-fade-in-up" aria-labelledby="campaign-title">
+            <div className="flex items-center gap-2"><Megaphone size={16} className="text-butter-700" /><h2 id="campaign-title" className="text-base font-semibold">お知らせ・キャンペーン</h2></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {campaigns.map((campaign) => (
+                <article key={campaign.id} className="rounded-2xl border border-butter-300 bg-butter-100 p-4">
+                  <h3 className="text-sm font-semibold text-brown-800">{campaign.title}</h3>
+                  {campaign.description && <p className="mt-1.5 text-xs leading-relaxed text-brown-600">{campaign.description}</p>}
+                  {campaign.ctaUrl && <a href={campaign.ctaUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-butter-700 hover:underline"><ExternalLink size={12} />{campaign.ctaLabel ?? "申込み・詳細を見る"}</a>}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* 購読の導線。カレンダー本体を早く見せたいので、説明は最小限にして1行に収める。 */}
         <section className="rounded-card border border-cream-300 bg-cream-100 px-4 py-3 animate-fade-in-up" aria-labelledby="calendar-subscribe-title">
           <div className="flex items-center gap-3">
-            <h2 id="calendar-subscribe-title" className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-brown-700">
-              <Rss size={13} aria-hidden="true" className="text-primary" />
-              購読
+              <h2 id="calendar-subscribe-title" className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-brown-700">
+                <Rss size={13} aria-hidden="true" className="text-primary" />
+                全会員向け予定を購読
             </h2>
             <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-hide">
               <Button asChild size="sm" className="shrink-0 rounded-pill bg-primary px-3 text-primary-foreground hover:bg-primary/90">
@@ -109,27 +117,6 @@ export default function CalendarPage() {
             </div>
           </div>
         </section>
-
-        {/* グループ絞り込み */}
-        {groups && groups.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide animate-fade-in-up" role="tablist" aria-label="グループで絞り込み">
-            {["すべて", ...groups].map((g) => (
-              <button
-                key={g}
-                role="tab"
-                aria-selected={activeGroup === g}
-                onClick={() => { setActiveGroup(g); setSelectedDate(null); }}
-                className={`shrink-0 rounded-pill px-4 py-1.5 text-sm font-medium transition-colors ${
-                  activeGroup === g
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Calendar */}
         <div className="bg-card rounded-2xl border border-border p-4 animate-fade-in-up stagger-1">
@@ -234,7 +221,7 @@ export default function CalendarPage() {
   );
 }
 
-function EventCard({ event }: { event: { id: number; title: string; description?: string | null; category: string; startAt: Date; endAt?: Date | null; location?: string | null; formUrl?: string | null } }) {
+function EventCard({ event }: { event: { id: number; title: string; description?: string | null; category: string; startAt: Date; endAt?: Date | null; location?: string | null; formUrl?: string | null; audienceType: "all" | "team"; teamName?: string | null } }) {
   const colors = categoryColors[event.category] ?? categoryColors.online;
   const start = new Date(event.startAt);
   const end = event.endAt ? new Date(event.endAt) : new Date(start.getTime() + 60 * 60 * 1000);
@@ -258,6 +245,7 @@ function EventCard({ event }: { event: { id: number; title: string; description?
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${colors.bg} ${colors.text}`}>
               {categoryLabels[event.category] ?? event.category}
             </span>
+            {event.audienceType === "team" && <span className="rounded-full bg-mint-100 px-2 py-0.5 text-xs font-medium text-mint-700">{event.teamName ?? "チーム"} 限定</span>}
           </div>
           <h3 className="font-semibold text-sm text-foreground">{event.title}</h3>
           {event.description && (
@@ -293,9 +281,9 @@ function EventCard({ event }: { event: { id: number; title: string; description?
             <a href={googleCalendarUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1.5 text-xs font-semibold ${colors.text} hover:underline`}>
               <CalendarPlus size={13} aria-hidden="true" />Googleカレンダーに追加
             </a>
-            <a href={`/api/calendar/events/${event.id}.ics`} download className={`inline-flex items-center gap-1.5 text-xs font-semibold ${colors.text} hover:underline`}>
+            {event.audienceType === "all" && <a href={`/api/calendar/events/${event.id}.ics`} download className={`inline-flex items-center gap-1.5 text-xs font-semibold ${colors.text} hover:underline`}>
               <CalendarPlus size={13} aria-hidden="true" />Apple / Outlookに追加
-            </a>
+            </a>}
           </div>
         </div>
       </div>

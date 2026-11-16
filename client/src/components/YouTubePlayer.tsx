@@ -69,12 +69,17 @@ export function extractYouTubeId(url: string): string | null {
 // エラーコードのメッセージ
 function getYTErrorMessage(code: number): string {
   switch (code) {
-    case 2: return "動画IDが無効です。URLを確認してください。";
-    case 5: return "HTMLプレイヤーでエラーが発生しました。";
-    case 100: return "動画が見つかりません（削除または非公開の可能性があります）。";
+    case 2:
+      return "動画IDが無効です。URLを確認してください。";
+    case 5:
+      return "HTMLプレイヤーでエラーが発生しました。";
+    case 100:
+      return "動画が見つかりません（削除または非公開の可能性があります）。";
     case 101:
-    case 150: return "この動画は埋め込み再生が許可されていません。YouTubeで直接ご覧ください。";
-    default: return "動画の読み込みに失敗しました。しばらく経ってから再試行してください。";
+    case 150:
+      return "この動画は埋め込み再生が許可されていません。YouTubeで直接ご覧ください。";
+    default:
+      return "動画の読み込みに失敗しました。しばらく経ってから再試行してください。";
   }
 }
 
@@ -98,7 +103,7 @@ function loadYouTubeAPI(onReady: () => void) {
 
   window.onYouTubeIframeAPIReady = () => {
     apiReady = true;
-    readyCallbacks.forEach((cb) => cb());
+    readyCallbacks.forEach(cb => cb());
     readyCallbacks.length = 0;
   };
 }
@@ -107,6 +112,7 @@ interface YouTubePlayerProps {
   videoId: string;
   startSeconds?: number;
   onProgress?: (currentTime: number, duration: number) => void;
+  onPlaybackStart?: () => void;
   onEnded?: () => void;
   onError?: (code: number) => void;
   className?: string;
@@ -118,6 +124,7 @@ export default function YouTubePlayer({
   videoId,
   startSeconds = 0,
   onProgress,
+  onPlaybackStart,
   onEnded,
   onError,
   className = "",
@@ -127,14 +134,25 @@ export default function YouTubePlayer({
   const playerRef = useRef<YTPlayer | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const onProgressRef = useRef(onProgress);
+  const onPlaybackStartRef = useRef(onPlaybackStart);
+  const playbackStartedRef = useRef(false);
   const onEndedRef = useRef(onEnded);
   const onErrorRef = useRef(onError);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // コールバックを最新に保つ
-  useEffect(() => { onProgressRef.current = onProgress; }, [onProgress]);
-  useEffect(() => { onEndedRef.current = onEnded; }, [onEnded]);
-  useEffect(() => { onErrorRef.current = onError; }, [onError]);
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
+  useEffect(() => {
+    onPlaybackStartRef.current = onPlaybackStart;
+  }, [onPlaybackStart]);
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   const startProgressTracking = useCallback(() => {
     if (intervalRef.current) return;
@@ -157,6 +175,7 @@ export default function YouTubePlayer({
 
   useEffect(() => {
     setErrorMsg(null);
+    playbackStartedRef.current = false;
 
     // IFrame APIがReact管理の要素そのものを置換すると、アンマウント時に
     // ReactのDOM差分処理と衝突する。プレイヤー専用の子要素を命令的に作成して隔離する。
@@ -181,15 +200,19 @@ export default function YouTubePlayer({
           modestbranding: 1,
         },
         events: {
-          onReady: (event) => {
+          onReady: event => {
             if (startSeconds > 0) {
               event.target.seekTo(startSeconds, true);
             }
             event.target.playVideo();
           },
-          onStateChange: (event) => {
+          onStateChange: event => {
             const { PlayerState } = window.YT;
             if (event.data === PlayerState.PLAYING) {
+              if (!playbackStartedRef.current) {
+                playbackStartedRef.current = true;
+                onPlaybackStartRef.current?.();
+              }
               startProgressTracking();
             } else if (
               event.data === PlayerState.PAUSED ||
@@ -208,7 +231,7 @@ export default function YouTubePlayer({
               onEndedRef.current?.();
             }
           },
-          onError: (event) => {
+          onError: event => {
             const msg = getYTErrorMessage(event.data);
             setErrorMsg(msg);
             stopProgressTracking();
@@ -231,7 +254,9 @@ export default function YouTubePlayer({
 
   if (errorMsg) {
     return (
-      <div className={`w-full h-full flex flex-col items-center justify-center bg-muted/30 gap-3 p-4 ${className}`}>
+      <div
+        className={`w-full h-full flex flex-col items-center justify-center bg-muted/30 gap-3 p-4 ${className}`}
+      >
         <AlertCircle size={32} className="text-destructive/70" />
         <p className="text-sm text-center text-muted-foreground">{errorMsg}</p>
         <a

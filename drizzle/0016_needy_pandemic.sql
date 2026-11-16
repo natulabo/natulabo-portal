@@ -1,0 +1,21 @@
+CREATE TABLE `purchase_inquiries` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`requestId` varchar(36) NOT NULL,
+	`payloadHash` varchar(64) NOT NULL,
+	`lastName` varchar(100) NOT NULL,
+	`firstName` varchar(100) NOT NULL,
+	`email` varchar(320) NOT NULL,
+	`phone` varchar(40),
+	`prefecture` varchar(16),
+	`topics` text NOT NULL,
+	`message` text NOT NULL,
+	`privacyConsentAt` timestamp NOT NULL,
+	`status` enum('new','handled') NOT NULL DEFAULT 'new',
+	`notificationStatus` enum('pending','sending','sent','failed') NOT NULL DEFAULT 'pending',
+	`notificationError` varchar(128),
+	`notificationId` varchar(128),
+	`notifiedAt` timestamp,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	CONSTRAINT `purchase_inquiries_id` PRIMARY KEY(`id`),
+	CONSTRAINT `purchase_inquiries_requestId_unique` UNIQUE(`requestId`)
+);

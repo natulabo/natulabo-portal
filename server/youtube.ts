@@ -17,7 +17,7 @@
 
 import { and, eq, isNotNull, inArray, notInArray } from "drizzle-orm";
 import { videos } from "../drizzle/schema";
-import { getDb } from "./db";
+import { getDb, getDefaultVideoChannelId } from "./db";
 
 const API_BASE = "https://www.googleapis.com/youtube/v3";
 
@@ -156,6 +156,7 @@ export async function syncYouTubeVideos(): Promise<SyncResult> {
 
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
+  const defaultVideoChannelId = await getDefaultVideoChannelId();
 
   const fetched = await fetchPlaylistVideos(config);
   // 新しい順に並べる（sortOrder と isLatest の判定に使う）
@@ -220,6 +221,7 @@ export async function syncYouTubeVideos(): Promise<SyncResult> {
       youtubeVideoId: video.videoId,
       category: config.defaultCategory,
       isPublished: true,
+      videoChannelId: defaultVideoChannelId ?? undefined,
     });
     inserted++;
   }

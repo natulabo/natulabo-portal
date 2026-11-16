@@ -45,7 +45,11 @@ export default function Login() {
       <div className="relative z-10 w-full max-w-sm animate-fade-in-up">
         {/* Logo */}
         <div className="text-center mb-10">
-          <BrandMark variant="circle" className="mx-auto mb-4 h-24 w-24" title="NatuLabo" />
+          <BrandMark
+            variant="circle"
+            className="mx-auto mb-4 h-24 w-24"
+            title="NatuLabo"
+          />
           <h1
             style={{
               fontFamily: "var(--font-display)",
@@ -72,42 +76,68 @@ export default function Login() {
           </p>
         </div>
 
+        <div className="mb-5 rounded-2xl border border-blossom-200 bg-blossom-50 p-4 text-center">
+          <Link
+            href="/purchase"
+            className="flex min-h-12 w-full items-center justify-center rounded-full bg-blossom-100 px-4 py-3 text-sm font-semibold text-brown-800"
+          >
+            ドテラ製品を購入する
+          </Link>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            ログイン・会員登録なしで購入のご相談を申請できます。
+          </p>
+        </div>
+
         {/* Card */}
         <div className="rounded-card border border-cream-300 bg-card p-8 shadow-float">
-          <h2 className="text-xl font-semibold text-foreground mb-2">ようこそ</h2>
+          <h2 className="text-xl font-semibold text-foreground mb-2">
+            ようこそ
+          </h2>
           <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
             NatuLabo会員専用ポータルへログインしてください。
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label htmlFor="email" className="text-xs">メールアドレス</Label>
+              <Label htmlFor="email" className="text-xs">
+                メールアドレス
+              </Label>
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={e => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 className="mt-1 h-11 rounded-field"
               />
             </div>
             <div>
-              <Label htmlFor="password" className="text-xs">パスワード</Label>
+              <Label htmlFor="password" className="text-xs">
+                パスワード
+              </Label>
               <Input
                 id="password"
                 type="password"
                 autoComplete="current-password"
                 required
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={e => setPassword(e.target.value)}
                 className="mt-1 h-11 rounded-field"
               />
+              <Link
+                href="/password-reset"
+                className="mt-3 block text-right text-xs text-primary underline underline-offset-2"
+              >
+                パスワードを忘れた方へ
+              </Link>
             </div>
 
             {error && (
-              <p role="alert" className="text-xs text-destructive">{error}</p>
+              <p role="alert" className="text-xs text-destructive">
+                {error}
+              </p>
             )}
 
             <Button
@@ -120,12 +150,16 @@ export default function Login() {
           </form>
 
           <p className="text-xs text-muted-foreground text-center mt-6 leading-relaxed">
-            このサイトは招待制の会員限定サービスです。<br />
+            このサイトは招待制の会員限定サービスです。
+            <br />
             招待コードをお持ちの方は{" "}
-            <Link href="/register" className="font-bold text-primary underline underline-offset-2">
+            <Link
+              href="/register"
+              className="font-bold text-primary underline underline-offset-2"
+            >
               会員登録
-            </Link>
-            {" "}へお進みください。
+            </Link>{" "}
+            へお進みください。
           </p>
         </div>
 

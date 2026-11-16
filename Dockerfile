@@ -4,8 +4,12 @@
 FROM node:22-slim AS build
 WORKDIR /app
 
-# pnpm を package.json の packageManager 指定どおりに用意する
-RUN corepack enable
+# Corepackの短い取得タイムアウトを避け、npmのリトライ設定でpnpmを用意する
+RUN npm install --global pnpm@10.4.1 \
+    --fetch-retries=5 \
+    --fetch-retry-factor=2 \
+    --fetch-retry-mintimeout=2000 \
+    --fetch-retry-maxtimeout=120000
 
 # 依存だけ先に入れてレイヤーキャッシュを効かせる
 COPY package.json pnpm-lock.yaml ./
@@ -13,21 +17,16 @@ COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN pnpm run build
+RUN pnpm run build && pnpm prune --prod
 
 # ── 実行用の軽量イメージ ──
 FROM node:22-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
-RUN corepack enable
-COPY package.json pnpm-lock.yaml ./
-COPY patches ./patches
-# 本番に不要な開発依存は入れない
-RUN pnpm install --frozen-lockfile --prod
-
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/drizzle ./drizzle
+COPY --from=build /app/node_modules ./node_modules
 
 # ホスティング側が割り当てるポートを尊重する（未指定なら3000）
 ENV PORT=3000

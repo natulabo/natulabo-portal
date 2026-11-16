@@ -19,11 +19,12 @@ const CATEGORIES = [
   { value: "user", label: "愛用者" },
 ];
 
-type EventForm = { title: string; description: string; category: string; startAt: string; endAt: string; location: string; formUrl: string };
-const emptyForm: EventForm = { title: "", description: "", category: "online", startAt: "", endAt: "", location: "", formUrl: "" };
+type EventForm = { title: string; description: string; category: string; startAt: string; endAt: string; location: string; formUrl: string; audienceType: "all" | "team"; teamId: string };
+const emptyForm: EventForm = { title: "", description: "", category: "online", startAt: "", endAt: "", location: "", formUrl: "", audienceType: "all", teamId: "none" };
 
 export default function AdminEvents() {
   const { data: events, refetch } = trpc.event.adminList.useQuery();
+  const { data: teams } = trpc.team.list.useQuery();
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState<EventForm>(emptyForm);
@@ -60,6 +61,7 @@ export default function AdminEvents() {
     setForm({
       title: ev.title, description: ev.description ?? "", category: ev.category,
       startAt: fmt(ev.startAt), endAt: fmt(ev.endAt), location: ev.location ?? "", formUrl: ev.formUrl ?? "",
+      audienceType: ev.audienceType, teamId: ev.teamId ? String(ev.teamId) : "none",
     });
     setEditId(ev.id);
     setOpen(true);
@@ -71,6 +73,7 @@ export default function AdminEvents() {
       title: form.title, description: form.description || undefined, category: form.category,
       startAt: new Date(form.startAt), endAt: form.endAt ? new Date(form.endAt) : undefined,
       location: form.location || undefined, formUrl: form.formUrl || undefined,
+      audienceType: form.audienceType, teamId: form.audienceType === "team" && form.teamId !== "none" ? Number(form.teamId) : null,
     };
     upsertMutation.mutate(payload);
   };
@@ -81,7 +84,7 @@ export default function AdminEvents() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-serif font-semibold">イベント管理</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">イベント・講座の追加・編集・削除ができます。</p>
+            <p className="text-sm text-muted-foreground mt-0.5">イベント・講座の追加・編集・削除ができます。開始日時が当月の公開イベントは、会員ホーム上部へ自動表示されます。</p>
           </div>
           <Button onClick={openCreate} size="sm" className="rounded-xl gap-1.5">
             <Plus size={15} /> 追加
@@ -141,7 +144,8 @@ export default function AdminEvents() {
                       {new Date(ev.startAt).toLocaleDateString("ja-JP")}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">
-                      {CATEGORIES.find((c) => c.value === ev.category)?.label ?? ev.category}
+                      <div>{CATEGORIES.find((c) => c.value === ev.category)?.label ?? ev.category}</div>
+                      <div className="mt-0.5 text-[10px] text-mint-700">{ev.audienceType === "team" ? `${teams?.find((team) => team.id === ev.teamId)?.name ?? "チーム未設定"} 限定` : "全会員向け"}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1.5">
@@ -183,6 +187,23 @@ export default function AdminEvents() {
                   </SelectContent>
                 </Select>
               </div>
+              <div>
+                <Label className="text-xs">表示対象 *</Label>
+                <Select value={form.audienceType} onValueChange={(value) => setForm({ ...form, audienceType: value as "all" | "team", teamId: value === "all" ? "none" : form.teamId })}>
+                  <SelectTrigger className="mt-1 h-10 rounded-xl text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">全会員に表示</SelectItem><SelectItem value="team">指定チームのみに表示</SelectItem></SelectContent>
+                </Select>
+              </div>
+              {form.audienceType === "team" && (
+                <div>
+                  <Label className="text-xs">対象チーム *</Label>
+                  <Select value={form.teamId} onValueChange={(value) => setForm({ ...form, teamId: value })}>
+                    <SelectTrigger className="mt-1 h-10 rounded-xl text-sm"><SelectValue placeholder="チームを選択" /></SelectTrigger>
+                    <SelectContent><SelectItem value="none">選択してください</SelectItem>{(teams ?? []).filter((team) => team.isActive || String(team.id) === form.teamId).map((team) => <SelectItem key={team.id} value={String(team.id)}>{team.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  {(teams ?? []).length === 0 && <p className="mt-1 text-[11px] text-destructive">先に「アクセス・チーム管理」でチームを追加してください。</p>}
+                </div>
+              )}
               <div>
                 <Label className="text-xs">開始日時 *</Label>
                 <Input type="datetime-local" value={form.startAt} onChange={(e) => setForm({ ...form, startAt: e.target.value })} className="mt-1 h-10 rounded-xl text-sm" required />

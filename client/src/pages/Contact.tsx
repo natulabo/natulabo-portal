@@ -10,6 +10,7 @@ const iconMap: Record<string, React.ComponentType<{ size?: number; className?: s
   Smartphone,
   Mail,
   HelpCircle,
+  ExternalLink,
 };
 
 const categoryColors: Record<string, { bg: string; text: string; border: string }> = {
