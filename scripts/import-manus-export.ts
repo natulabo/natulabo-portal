@@ -68,7 +68,8 @@ const plan: Array<{ table: Table; name: string; rows: Row[] }> = [
     name: "usage_color_settings",
     rows: (() => {
       const s = proc("usageColor.settings") as Row | undefined;
-      return s && s.bands ? [{ bands: s.bands, updatedAt: s.updatedAt }] : [];
+      // id は autoincrement ではなく、アプリは id=1 の 1 行を前提にしている
+      return s && s.bands ? [{ id: 1, bands: s.bands, updatedAt: s.updatedAt }] : [];
     })(),
   },
   { table: schema.videoViews, name: "video_views", rows: list("video.allProgress") },
@@ -87,6 +88,10 @@ function shapeRow(table: Table, row: Row): Row {
     if (value === undefined) continue;
     if (typeof value === "string" && column.dataType === "date" && ISO_DATE.test(value)) {
       value = new Date(value);
+    }
+    // API は text 列の JSON 文字列（例: submissions.ingredients/steps）を配列に展開して返すので、文字列に戻す
+    if (value !== null && typeof value === "object" && !(value instanceof Date) && column.dataType === "string") {
+      value = JSON.stringify(value);
     }
     out[key] = value;
   }
