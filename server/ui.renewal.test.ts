@@ -143,7 +143,7 @@ describe("UIリニューアルの構成", () => {
 
   it("イベント画面に共有カレンダー購読と個別予定追加の導線を保持する", () => {
     const calendar = readProjectFile("client/src/pages/CalendarPage.tsx");
-    const server = readProjectFile("server/_core/index.ts");
+    const server = readProjectFile("server/_core/app.ts");
 
     // 見出しやボタンの文言ではなく、導線そのものが残っているかを検証する。
     // 文言で固定すると、言い回しを縮めただけでテストが落ちてしまう。

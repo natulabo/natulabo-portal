@@ -70,8 +70,10 @@ export function assertOwnedSubmissionImage(
   userId: number
 ) {
   if (!imageUrl) return;
+  // 保存先は Vercel Blob の公開URL、または旧 Manus ストレージの相対パス
+  const blobHost = "https://[a-z0-9-]+\\.public\\.blob\\.vercel-storage\\.com";
   const pattern = new RegExp(
-    `^/manus-storage/submissions/${userId}/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:_[0-9a-f]{8})?\\.(?:png|jpg|webp)$`
+    `^(?:/manus-storage|${blobHost})/submissions/${userId}/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:_[0-9a-f]{8})?\\.(?:png|jpg|webp)$`
   );
   if (!pattern.test(imageUrl)) {
     throw new TRPCError({

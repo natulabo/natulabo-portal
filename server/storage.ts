@@ -1,8 +1,13 @@
-// Preconfigured storage helpers for Manus WebDev templates
-// Uploads via Forge Server presigned URL to S3 (PUT direct).
-// Downloads return /manus-storage/{key} paths served via 307 redirect.
+// 画像などのファイル保存。
+//  - Vercel Blob（BLOB_READ_WRITE_TOKEN があるとき）: 公開URLをそのまま返す
+//  - 旧 Manus Forge（BUILT_IN_FORGE_API_* があるとき）: /manus-storage/{key} を返す（互換）
 
+import { put } from "@vercel/blob";
 import { ENV } from "./_core/env";
+
+function hasBlobStorage() {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+}
 
 function getForgeConfig() {
   const forgeUrl = ENV.forgeApiUrl;
@@ -33,8 +38,19 @@ export async function storagePut(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
   const key = appendHashSuffix(normalizeKey(relKey));
+
+  if (hasBlobStorage()) {
+    const body = typeof data === "string" ? data : Buffer.from(data as Uint8Array);
+    const blob = await put(key, body, {
+      access: "public",
+      contentType,
+      addRandomSuffix: false,
+    });
+    return { key, url: blob.url };
+  }
+
+  const { forgeUrl, forgeKey } = getForgeConfig();
 
   // 1. Get presigned PUT URL from Forge
   const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");

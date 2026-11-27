@@ -459,8 +459,14 @@ describe("会員写真アップロード", () => {
       `/manus-storage/submissions/7/${uuid}_abcdef12.png`,
       7
     );
+    assertOwnedSubmissionImage(
+      `https://abc123xyz.public.blob.vercel-storage.com/submissions/7/${uuid}_abcdef12.png`,
+      7
+    );
     for (const url of [
       "https://example.com/image.png",
+      `https://abc123xyz.public.blob.vercel-storage.com/submissions/8/${uuid}.png`,
+      `https://evil.example.com/abc.public.blob.vercel-storage.com/submissions/7/${uuid}.png`,
       `/manus-storage/submissions/8/${uuid}.png`,
       `/manus-storage/submissions/7/${uuid}.svg`,
       `/manus-storage/submissions/7/../8/${uuid}.png`,

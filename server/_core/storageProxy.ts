@@ -10,7 +10,8 @@ export function registerStorageProxy(app: Express) {
     }
 
     if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
-      res.status(500).send("Storage proxy not configured");
+      // Manus ストレージは廃止済み。旧URLで残っている画像は配信できない。
+      res.status(404).send("This image is no longer available");
       return;
     }
 

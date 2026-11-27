@@ -117,3 +117,6 @@ client/public/__manus__/version.json
 
 # DBバックアップ（個人情報を含むためコミットしない）
 backups/
+
+# Vercel build output / project link
+.vercel/

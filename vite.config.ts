@@ -150,10 +150,13 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector()];
+// Manus のプレビュー連携プラグインは開発サーバー（vite serve）専用。
+// 本番ビルド（Vercel / Docker）に含めると Manus 向けのスクリプトが index.html に混入するため外す。
+const basePlugins = [react(), tailwindcss(), jsxLocPlugin()];
+const devOnlyPlugins = [vitePluginManusRuntime(), vitePluginManusDebugCollector()];
 
-export default defineConfig({
-  plugins,
+export default defineConfig(({ command }) => ({
+  plugins: command === "serve" ? [...basePlugins, ...devOnlyPlugins] : basePlugins,
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
@@ -184,4 +187,4 @@ export default defineConfig({
       deny: ["**/.*"],
     },
   },
-});
+}));

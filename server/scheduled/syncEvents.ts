@@ -1,7 +1,7 @@
 /**
  * syncEvents.ts
  *
- * cron（Heartbeat）から定期的に叩かれる、スプレッドシート → カレンダー同期。
+ * 定期実行（Vercel Cron / 旧 Manus Heartbeat）から叩かれる、スプレッドシート → カレンダー同期。
  * `references/periodic-updates.md` の §3 Step 2 に沿った形。
  *
  * 登録コマンド（デプロイ後にサンドボックスの端末で1回だけ実行）:
@@ -13,13 +13,12 @@
  */
 
 import type { Request, Response } from "express";
-import { sdk } from "../_core/sdk";
+import { isAuthorizedCronRequest } from "./cronAuth";
 import { syncEventSheets } from "../eventSheetSync";
 
 export async function syncEventsHandler(req: Request, res: Response) {
   try {
-    const user = await sdk.authenticateRequest(req);
-    if (!user.isCron || !user.taskUid) {
+    if (!(await isAuthorizedCronRequest(req))) {
       return res.status(403).json({ error: "cron-only" });
     }
 
